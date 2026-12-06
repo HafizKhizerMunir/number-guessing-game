@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guessing Game</title>
+<style>
+  :root {
+    --bg: #f4f5fb; --card: #ffffff; --text: #1b1d2a; --muted: #6b6f85;
+    --accent: #5b5bf0; --accent-2: #8b5cf6; --yes: #16a34a; --no: #e11d48;
+    --track: #e4e6f2; --shadow: 0 20px 50px rgba(40,40,100,.12);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1020; --card: #1a1b2e; --text: #f0f1fa; --muted: #9a9db8;
+      --track: #2a2c47; --shadow: 0 20px 50px rgba(0,0,0,.5);
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    min-height: 100vh; display: grid; place-items: center; padding: 20px;
+    background: radial-gradient(circle at 20% 10%, rgba(139,92,246,.18), transparent 45%),
+                radial-gradient(circle at 80% 90%, rgba(91,91,240,.18), transparent 45%), var(--bg);
+    color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .card {
+    width: 100%; max-width: 440px; background: var(--card); border-radius: 24px;
+    padding: 32px 28px; box-shadow: var(--shadow); text-align: center;
+    animation: rise .5s ease;
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+  @keyframes pop { from { opacity: 0; transform: scale(.85); } }
+  h1 { font-size: 1.5rem; letter-spacing: -.02em; }
+  .sub { color: var(--muted); margin-top: 8px; font-size: .95rem; line-height: 1.5; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  label { display: block; text-align: left; margin: 26px 0 8px; font-size: .85rem; font-weight: 600; color: var(--muted); }
+  input[type=number] {
+    width: 100%; padding: 16px; font-size: 1.4rem; text-align: center; font-weight: 700;
+    border: 2px solid var(--track); border-radius: 14px; background: transparent; color: var(--text);
+    outline: none; transition: border-color .2s, box-shadow .2s;
+  }
+  input[type=number]:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(91,91,240,.18); }
+  .error { color: var(--no); font-size: .85rem; min-height: 1.2em; margin-top: 8px; text-align: left; }
+
+  button {
+    font: inherit; font-weight: 700; cursor: pointer; border: 0; border-radius: 14px;
+    padding: 15px 20px; color: #fff; transition: transform .12s, filter .2s, box-shadow .2s;
+  }
+  button:hover { filter: brightness(1.08); transform: translateY(-2px); }
+  button:active { transform: translateY(0) scale(.98); }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .primary { width: 100%; margin-top: 14px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 8px 20px rgba(91,91,240,.35); }
+  .row { display: flex; gap: 12px; margin-top: 22px; }
+  .row button { flex: 1; font-size: 1.05rem; }
+  .yes { background: var(--yes); box-shadow: 0 8px 18px rgba(22,163,74,.3); }
+  .no { background: var(--no); box-shadow: 0 8px 18px rgba(225,29,72,.3); }
+  .ghost { background: var(--track); color: var(--text); width: 100%; margin-top: 12px; }
+
+  .stats { display: flex; justify-content: space-between; font-size: .85rem; color: var(--muted); font-weight: 600; }
+  .stats b { color: var(--text); }
+  .bar { height: 8px; background: var(--track); border-radius: 99px; overflow: hidden; margin: 10px 0 22px; }
+  .bar > div { height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .4s ease; }
+
+  .number {
+    font-size: clamp(3.5rem, 18vw, 5.5rem); font-weight: 800; letter-spacing: -.04em; line-height: 1;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent;
+    margin: 6px 0 14px; animation: pop .3s ease;
+  }
+  .question { font-size: 1.1rem; font-weight: 600; min-height: 3em; display: flex; align-items: center; justify-content: center; }
+
+  .range { margin-top: 26px; }
+  .range-track { position: relative; height: 10px; background: var(--track); border-radius: 99px; }
+  .range-fill { position: absolute; top: 0; bottom: 0; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); opacity: .85; transition: left .4s ease, width .4s ease; }
+  .range-labels { display: flex; justify-content: space-between; margin-top: 8px; font-size: .78rem; color: var(--muted); font-weight: 600; }
+  .hint { font-size: .78rem; color: var(--muted); margin-top: 20px; }
+  kbd { background: var(--track); padding: 2px 7px; border-radius: 6px; font-size: .75rem; font-weight: 700; }
+
+  .emoji { font-size: 3.5rem; animation: pop .4s ease; }
+  .result-count { font-size: 2.6rem; font-weight: 800; margin: 14px 0 4px; letter-spacing: -.03em; }
+</style>
+</head>
+<body>
+<main class="card">
+
+  <!-- Screen 1: setup -->
+  <section class="screen active" id="setup">
+    <h1>🎯 Guessing Game</h1>
+    <p class="sub">Think of a number. I’ll find it using binary search, with only YES / NO answers from you.</p>
+    <label for="range">Enter your range (0 to …)</label>
+    <input type="number" id="range" min="1" max="1000000000" placeholder="e.g. 100" inputmode="numeric" autofocus>
+    <div class="error" id="err"></div>
+    <button class="primary" id="start">Start game</button>
+  </section>
+
+  <!-- Screen 2: play -->
+  <section class="screen" id="play">
+    <div class="stats"><span>Try <b id="count">1</b> of <b id="max">0</b></span><span id="rangeText"></span></div>
+    <div class="bar"><div id="progress"></div></div>
+
+    <div class="number" id="guess">0</div>
+    <div class="question" id="question"></div>
+
+    <div class="row">
+      <button class="yes" id="yesBtn">Yes</button>
+      <button class="no" id="noBtn">No</button>
+    </div>
+
+    <div class="range">
+      <div class="range-track"><div class="range-fill" id="fill"></div></div>
+      <div class="range-labels"><span>0</span><span id="endLabel"></span></div>
+    </div>
+    <p class="hint">Shortcuts: <kbd>Y</kbd> yes · <kbd>N</kbd> no</p>
+  </section>
+
+  <!-- Screen 3: result -->
+  <section class="screen" id="result">
+    <div class="emoji" id="rEmoji"></div>
+    <div class="result-count" id="rTitle"></div>
+    <p class="sub" id="rText"></p>
+    <button class="primary" id="again">Play again</button>
+  </section>
+
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  let N, maxTries, start, end, mid, count, stage; // stage: "target" | "greater"
+
+  function show(id) {
+    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+    $(id).classList.add("active");
+  }
+
+  function begin() {
+    const v = Number($("range").value);
+    if (!Number.isInteger(v) || v < 1 || v > 1000000000) {
+      $("err").textContent = "Please enter a whole number between 1 and 1,000,000,000.";
+      return;
+    }
+    $("err").textContent = "";
+    N = v;
+    maxTries = Math.floor(Math.log2(N + 1)) + 1;   // same formula as your Python code
+    start = 0; end = N; count = 0;
+    $("max").textContent = maxTries;
+    $("endLabel").textContent = N.toLocaleString();
+    show("play");
+    nextGuess();
+  }
+
+  function nextGuess() {
+    if (start > end) return finish(false);
+    count++;
+    mid = Math.floor((start + end) / 2);
+    stage = "target";
+    $("guess").textContent = mid.toLocaleString();
+    $("guess").style.animation = "none"; void $("guess").offsetWidth; $("guess").style.animation = "";
+    $("question").textContent = "Is this your number?";
+    $("yesBtn").textContent = "Yes"; $("noBtn").textContent = "No";
+    $("count").textContent = Math.min(count, maxTries);
+    $("progress").style.width = (Math.min(count, maxTries) / maxTries * 100) + "%";
+    $("rangeText").textContent = `Searching ${start.toLocaleString()} – ${end.toLocaleString()}`;
+    const span = Math.max(end - start + 1, 0);
+    $("fill").style.left = (start / (N + 1) * 100) + "%";
+    $("fill").style.width = Math.max(span / (N + 1) * 100, 1.5) + "%";
+  }
+
+  function answer(yes) {
+    if (!$("play").classList.contains("active")) return;
+    if (stage === "target") {
+      if (yes) return finish(true);
+      stage = "greater";
+      $("question").textContent = `Is your number greater than ${mid.toLocaleString()}?`;
+      $("yesBtn").textContent = "Yes, higher ↑"; $("noBtn").textContent = "No, lower ↓";
+    } else {
+      if (yes) start = mid + 1; else end = mid - 1;
+      nextGuess();
+    }
+  }
+
+  function finish(found) {
+    show("result");
+    if (found) {
+      $("rEmoji").textContent = "🎉";
+      $("rTitle").textContent = `Found in ${count} ${count === 1 ? "try" : "tries"}`;
+      $("rText").textContent = `Your number was ${mid.toLocaleString()}. The maximum possible was ${maxTries}.`;
+    } else {
+      $("rEmoji").textContent = "🤔";
+      $("rTitle").textContent = "Not found";
+      $("rText").textContent = `Not in first ${N.toLocaleString()} numbers. Check your answers and try again.`;
+    }
+  }
+
+  $("start").onclick = begin;
+  $("range").addEventListener("keydown", e => { if (e.key === "Enter") begin(); });
+  $("yesBtn").onclick = () => answer(true);
+  $("noBtn").onclick = () => answer(false);
+  $("again").onclick = () => { $("range").value = ""; show("setup"); $("range").focus(); };
+  document.addEventListener("keydown", e => {
+    if (e.key.toLowerCase() === "y") answer(true);
+    if (e.key.toLowerCase() === "n") answer(false);
+  });
+</script>
+</body>
+</html>
